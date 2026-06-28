@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eve Adım At — Scroll Hero (Demo)</title>
+<style>
+  :root{
+    --ink:#1b1a17;        /* koyu nötr — siyah değil */
+    --cream:#f4efe6;      /* sıcak krem */
+    --clay:#b9602f;       /* kiremit aksan */
+    --muted:#6f6a60;
+    --line:rgba(27,26,23,.12);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:auto}
+  body{margin:0;background:var(--cream);color:var(--ink);
+       font-family:"Georgia","Times New Roman",serif;}
+  /* scroll sürücü alanı */
+  #scene{height:520vh;position:relative}
+  #stick{position:sticky;top:0;height:100vh;overflow:hidden;background:#0c0b0a}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  /* vignette + sıcaklık */
+  .grade{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(120% 90% at 50% 42%,transparent 40%,rgba(8,7,6,.55) 100%);
+    mix-blend-mode:multiply}
+  /* üst marka çubuğu */
+  .top{position:absolute;top:0;left:0;right:0;z-index:5;
+    display:flex;justify-content:space-between;align-items:center;
+    padding:22px 30px;color:#f4efe6;}
+  .brand{font-weight:700;letter-spacing:.18em;font-size:13px;
+    font-family:system-ui,sans-serif;text-transform:uppercase}
+  .brand b{color:var(--clay)}
+  .nav{font-family:system-ui,sans-serif;font-size:12px;letter-spacing:.12em;
+    opacity:.85;text-transform:uppercase}
+  /* katman: scroll'a bağlı metin sahneleri */
+  .stage{position:absolute;z-index:4;color:#f6f1e7;
+    opacity:0;transform:translateY(26px);transition:none;will-change:opacity,transform}
+  .s1{left:7%;top:34%;max-width:min(620px,82vw)}
+  .s1 .kicker{font-family:system-ui,sans-serif;font-size:12px;letter-spacing:.32em;
+    text-transform:uppercase;color:var(--clay);margin:0 0 14px}
+  .s1 h1{font-size:clamp(34px,6.2vw,76px);line-height:1.02;margin:0;font-weight:500;
+    text-shadow:0 2px 30px rgba(0,0,0,.4)}
+  .s1 h1 em{font-style:italic;color:#e9c9a8}
+  .s2{right:7%;top:38%;max-width:min(360px,80vw);text-align:right}
+  .s2 .room{font-family:system-ui,sans-serif;font-size:12px;letter-spacing:.28em;
+    text-transform:uppercase;color:#e9c9a8;margin:0 0 10px}
+  .s2 p{font-size:clamp(20px,2.4vw,30px);line-height:1.3;margin:0;font-weight:400}
+  /* kapanış kartı — ilan */
+  .card{position:absolute;left:50%;top:50%;transform:translate(-50%,calc(-50% + 30px));
+    z-index:6;width:min(440px,88vw);background:rgba(244,239,230,.96);
+    color:var(--ink);border-radius:4px;padding:30px 32px;opacity:0;
+    box-shadow:0 30px 80px rgba(0,0,0,.45);will-change:opacity,transform;
+    border-top:3px solid var(--clay)}
+  .card .demo{position:absolute;top:14px;right:16px;font-family:system-ui,sans-serif;
+    font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#fff;
+    background:var(--muted);padding:3px 8px;border-radius:99px}
+  .card h2{margin:0 0 4px;font-size:26px;font-weight:500}
+  .card .loc{font-family:system-ui,sans-serif;font-size:12px;letter-spacing:.06em;
+    color:var(--muted);margin:0 0 18px}
+  .specs{display:flex;gap:0;border-top:1px solid var(--line);
+    border-bottom:1px solid var(--line);margin:0 0 20px;
+    font-family:system-ui,sans-serif}
+  .specs div{flex:1;padding:14px 4px;text-align:center;border-right:1px solid var(--line)}
+  .specs div:last-child{border-right:0}
+  .specs b{display:block;font-size:18px;font-weight:600}
+  .specs span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .card .cta{display:inline-block;font-family:system-ui,sans-serif;font-size:13px;
+    letter-spacing:.1em;background:var(--ink);color:var(--cream);
+    padding:13px 26px;border-radius:3px;text-decoration:none;text-transform:uppercase}
+  .card .price{float:right;font-size:22px;font-weight:600;color:var(--clay);
+    font-family:system-ui,sans-serif;margin-top:6px}
+  /* scroll ipucu */
+  .hint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:5;
+    color:#f4efe7;font-family:system-ui,sans-serif;font-size:11px;letter-spacing:.25em;
+    text-transform:uppercase;opacity:.8}
+  .hint .m{display:block;width:1px;height:34px;margin:10px auto 0;
+    background:linear-gradient(#f4efe7,transparent)}
+  /* yükleme notu */
+  #note{position:absolute;left:30px;bottom:24px;z-index:7;color:#f4efe7c0;
+    font-family:system-ui,sans-serif;font-size:11px;letter-spacing:.04em}
+</style>
+</head>
+<body>
+<div id="scene">
+  <div id="stick">
+    <canvas id="cv"></canvas>
+    <div class="grade"></div>
+
+    <div class="top">
+      <div class="brand"><b>◆</b>&nbsp; EMLAK / DEMO</div>
+      <div class="nav">İlanlar · Hakkımızda · İletişim</div>
+    </div>
+
+    <div class="stage s1" id="st1">
+      <p class="kicker">Polatlı · Satılık Daire</p>
+      <h1>Bu evi anlatmayalım.<br><em>İçinde yürüyün.</em></h1>
+    </div>
+
+    <div class="stage s2" id="st2">
+      <p class="room">Salon</p>
+      <p>Güneşi içeri alan geniş cam, sıcak parke, ferah açık plan.</p>
+    </div>
+
+    <div class="card" id="card">
+      <span class="demo">Demo İlan</span>
+      <h2>Bahçeli 3+1 Daire</h2>
+      <p class="loc">Polatlı · Örnek Mahallesi</p>
+      <div class="specs">
+        <div><b>3+1</b><span>Oda</span></div>
+        <div><b>145</b><span>m²</span></div>
+        <div><b>2.</b><span>Kat</span></div>
+      </div>
+      <a class="cta" href="#">Randevu Al</a>
+      <span class="price">— ₺</span>
+    </div>
+
+    <div class="hint" id="hint">Kaydır<span class="m"></span></div>
+  </div>
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W,H,DPR;
+function resize(){
+  DPR = Math.min(devicePixelRatio||1, 2);
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = W*DPR; cv.height = H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+addEventListener('resize', resize);
+
+/* ---- FRAME KAYNAĞI ----
+   Gerçek modda: frames/0001.jpg ... NN gelir, drawImage ile çizilir.
+   Placeholder modda: procedural "içeri dalma" sahnesi çizilir. */
+const FRAME_COUNT = 120;
+const frames = [];
+let framesReady = false, loaded = 0;
+function tryLoadFrames(){
+  for(let i=1;i<=FRAME_COUNT;i++){
+    const img = new Image();
+    const id = String(i).padStart(4,'0');
+    img.onload = ()=>{ loaded++; if(loaded>=FRAME_COUNT*0.6) framesReady=true; };
+    img.onerror = ()=>{};
+    img.src = `frames/${id}.jpg`;
+    frames.push(img);
+  }
+}
+tryLoadFrames();
+
+/* progress: 0..1 scroll boyunca */
+function getProgress(){
+  const scene = document.getElementById('scene');
+  const total = scene.offsetHeight - innerHeight;
+  return Math.min(1, Math.max(0, window.scrollY/total));
+}
+
+/* ---- Procedural placeholder: perspektif oda tüneli ---- */
+function drawPlaceholder(p){
+  // p: 0..1 -> içeri ilerleme. Kademeli kapı çerçeveleri büyür.
+  ctx.clearRect(0,0,W,H);
+  // arka duvar (gün ışığı penceresi)
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#2b2722'); g.addColorStop(1,'#15110d');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  const cxp = W*0.5, cyp = H*0.46;
+  // ileri akış: her "oda halkası" p ile merkeze doğru büyüyerek gelir
+  const rings = 9;
+  for(let i=rings;i>=0;i--){
+    // halkanın derinlik fazı (0 uzak -> 1 yakın), p ile kayar
+    let phase = ((i/rings) + p*1.6) % 1;
+    const scale = Math.pow(phase, 2.2);     // perspektif hızlanma
+    const rw = (W*0.16) + scale*(W*1.5);
+    const rh = (H*0.16) + scale*(H*1.5);
+    const x = cxp - rw/2, y = cyp - rh/2;
+    const warm = 200 - phase*90;
+    ctx.strokeStyle = `rgba(${warm+30},${warm-10},${warm-60},${0.10+phase*0.5})`;
+    ctx.lineWidth = 1 + phase*5;
+    // dikdörtgen "kapı çerçevesi" + iç pencere ışığı
+    roundRect(x,y,rw,rh,Math.min(rw,rh)*0.04);
+    ctx.stroke();
+    if(i===rings){ // en arkadaki = pencere ışığı
+      const lg = ctx.createRadialGradient(cxp,cyp,0,cxp,cyp,rw*0.5);
+      lg.addColorStop(0,'rgba(255,236,205,.85)');
+      lg.addColorStop(1,'rgba(255,236,205,0)');
+      ctx.fillStyle=lg; ctx.fillRect(x,y,rw,rh);
+    }
+  }
+  // zemin parke çizgileri (perspektif)
+  ctx.strokeStyle='rgba(120,90,60,.18)';
+  for(let f=1;f<=8;f++){
+    const t=f/8, yy=cyp + Math.pow(t,1.6)*(H*0.62);
+    ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(0,yy); ctx.lineTo(W,yy); ctx.stroke();
+  }
+  // film grain hafif
+  grain(0.04);
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+let grainSeed=0;
+function grain(a){
+  grainSeed=(grainSeed+1)%5;
+  ctx.globalAlpha=a;
+  for(let i=0;i<W*H/12000;i++){
+    const x=Math.random()*W, y=Math.random()*H, s=Math.random()*1.4;
+    ctx.fillStyle = Math.random()>.5?'#fff':'#000';
+    ctx.fillRect(x,y,s,s);
+  }
+  ctx.globalAlpha=1;
+}
+
+/* gerçek frame çiz (cover) */
+function drawFrame(p){
+  const idx = Math.min(FRAME_COUNT-1, Math.floor(p*(FRAME_COUNT-1)));
+  const img = frames[idx];
+  if(!img || !img.complete || !img.naturalWidth){ drawPlaceholder(p); return; }
+  const ir = img.naturalWidth/img.naturalHeight, cr = W/H;
+  let dw,dh;
+  if(ir>cr){ dh=H; dw=H*ir; } else { dw=W; dh=W/ir; }
+  ctx.clearRect(0,0,W,H);
+  ctx.drawImage(img,(W-dw)/2,(H-dh)/2,dw,dh);
+}
+
+/* metin sahneleri: progress aralığına göre fade */
+function band(p,a,b){ // a..b arası 0->1, dışında 0
+  if(p<a) return 0; if(p>b) return 1; return (p-a)/(b-a);
+}
+function bell(p,a,b){ // a..b arası gir-çık (0->1->0)
+  const m=(a+b)/2; if(p<a||p>b) return 0;
+  return p<m ? (p-a)/(m-a) : 1-(p-m)/(b-m);
+}
+function setStage(el,v){
+  el.style.opacity = v;
+  el.style.transform = `translateY(${(1-v)*26}px)`;
+}
+
+const st1=document.getElementById('st1'), st2=document.getElementById('st2'),
+      card=document.getElementById('card'), hint=document.getElementById('hint');
+
+function render(){
+  const p = getProgress();
+  if(framesReady) drawFrame(p); else drawPlaceholder(p);
+  // sahne 1: açılışta tam görün, %30'da kaybol
+  setStage(st1, 1 - band(p,0.16,0.30));
+  // sahne 2: ortada
+  setStage(st2, bell(p,0.36,0.66));
+  // ilan kartı: sonda gir ve kal
+  const cv2 = band(p,0.74,0.9);
+  card.style.opacity = cv2;
+  card.style.transform = `translate(-50%, calc(-50% + ${(1-cv2)*40}px))`;
+  hint.style.opacity = (1-band(p,0.02,0.12))*0.8;
+  requestAnimationFrame(render);
+}
+resize();
+render();
+</script>
+</body>
+</html>
